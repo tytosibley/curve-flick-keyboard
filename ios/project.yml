@@ -22,8 +22,6 @@ targets:
       - path: CurveFlickApp
       - path: Shared
       - path: CurveFlickKeyboard/KeyboardView.swift
-    info:
-      path: CurveFlickApp/Info.plist
     entitlements:
       path: CurveFlickApp/CurveFlickApp.entitlements
     settings:
@@ -42,8 +40,6 @@ targets:
     sources:
       - path: CurveFlickKeyboard
       - path: Shared
-    info:
-      path: CurveFlickKeyboard/Info.plist
     entitlements:
       path: CurveFlickKeyboard/CurveFlickKeyboard.entitlements
     settings:

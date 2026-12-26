@@ -13,6 +13,8 @@ workflows:
         script: |
           cd ios
           xcodegen generate
+          echo "=== Source Keyboard Info.plist after xcodegen ==="
+          cat CurveFlickKeyboard/Info.plist
       - name: Build unsigned Release app
         script: |
           cd ios
