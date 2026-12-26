@@ -13,19 +13,20 @@ final class JapaneseConversionEngine: ObservableObject {
     private var composingText = ComposingText()
 
     private lazy var requestOptions: ConvertRequestOptions = {
-        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
             ?? FileManager.default.temporaryDirectory
         return ConvertRequestOptions(
             N_best: 10,
             requireJapanesePrediction: true,
             requireEnglishPrediction: false,
             keyboardLanguage: .ja_JP,
-            learningType: .nothing,
+            learningType: .inputAndOutput,
+            maxMemoryCount: 65536,
             memoryDirectoryURL: dir,
             sharedContainerURL: dir,
             textReplacer: .withDefaultEmojiDictionary(),
             specialCandidateProviders: KanaKanjiConverter.defaultSpecialCandidateProviders,
-            metadata: .init(versionString: "CurveFlick 0.5.0")
+            metadata: .init(versionString: "CurveFlick 0.6.0")
         )
     }()
 
@@ -66,7 +67,9 @@ final class JapaneseConversionEngine: ObservableObject {
 
     func selectCandidate(_ candidate: Candidate) -> String {
         let committed = candidate.text
+        converter.updateLearningData(candidate)
         converter.setCompletedData(candidate)
+        converter.commitUpdateLearningData()
         composingText.prefixComplete(composingCount: candidate.composingCount)
         if composingText.isEmpty {
             reset()
@@ -74,6 +77,10 @@ final class JapaneseConversionEngine: ObservableObject {
             refreshCandidates()
         }
         return committed
+    }
+
+    func commitLearning() {
+        converter.commitUpdateLearningData()
     }
 
     func commitFirstCandidateOrRaw() -> String? {

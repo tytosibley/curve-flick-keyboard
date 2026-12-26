@@ -24,6 +24,7 @@ final class KeyboardViewController: UIInputViewController {
         if let raw = engine.commitRaw() {
             textDocumentProxy.insertText(raw)
         }
+        engine.commitLearning()
     }
 
     private func syncMarkedText() {
@@ -67,6 +68,9 @@ final class KeyboardViewController: UIInputViewController {
                 } else {
                     self.textDocumentProxy.insertText(mode == .kana ? "　" : " ")
                 }
+            },
+            onMoveCursor: { [weak self] offset in
+                self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: offset)
             },
             onEnter: { [weak self] in
                 guard let self = self else { return }
@@ -158,9 +162,11 @@ private struct KeyboardHostContainer: View {
     @ObservedObject var engine: JapaneseConversionEngine
     @State private var inputMode: KeyboardInputMode = .kana
     @State private var selectedCell: (r: Int, c: Int)? = nil
+    @State private var isTrackpadMode = false
 
     var onCharInput: (String, KeyboardInputMode) -> Void
     var onSpace: (KeyboardInputMode) -> Void
+    var onMoveCursor: (Int) -> Void
     var onEnter: () -> Void
     var onBackspace: () -> Void
     var onModifyLast: () -> Void
@@ -175,6 +181,7 @@ private struct KeyboardHostContainer: View {
         engine: JapaneseConversionEngine,
         onCharInput: @escaping (String, KeyboardInputMode) -> Void,
         onSpace: @escaping (KeyboardInputMode) -> Void,
+        onMoveCursor: @escaping (Int) -> Void,
         onEnter: @escaping () -> Void,
         onBackspace: @escaping () -> Void,
         onModifyLast: @escaping () -> Void,
@@ -188,6 +195,7 @@ private struct KeyboardHostContainer: View {
         self.engine = engine
         self.onCharInput = onCharInput
         self.onSpace = onSpace
+        self.onMoveCursor = onMoveCursor
         self.onEnter = onEnter
         self.onBackspace = onBackspace
         self.onModifyLast = onModifyLast
@@ -204,6 +212,7 @@ private struct KeyboardHostContainer: View {
                 composingString: engine.composingString,
                 candidates: engine.candidates,
                 modeLabel: inputMode.label,
+                isTrackpadMode: isTrackpadMode,
                 onCommitRaw: onCommitRaw,
                 onSelectCandidate: onSelectCandidate
             )
@@ -214,8 +223,10 @@ private struct KeyboardHostContainer: View {
                 isEditing: false,
                 hasComposingText: engine.hasComposingText,
                 selectedCell: $selectedCell,
+                isTrackpadMode: $isTrackpadMode,
                 onCharInput: onCharInput,
                 onSpace: onSpace,
+                onMoveCursor: onMoveCursor,
                 onEnter: onEnter,
                 onBackspace: onBackspace,
                 onModifyLast: onModifyLast,

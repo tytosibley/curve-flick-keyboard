@@ -5,6 +5,7 @@ struct CandidateBarView: View {
     let composingString: String
     let candidates: [Candidate]
     let modeLabel: String
+    var isTrackpadMode: Bool = false
     var onCommitRaw: () -> Void
     var onSelectCandidate: (Candidate) -> Void
 
@@ -12,7 +13,17 @@ struct CandidateBarView: View {
         ZStack {
             Color(white: 0.09)
 
-            if composingString.isEmpty {
+            if isTrackpadMode {
+                HStack(spacing: 8) {
+                    Spacer()
+                    Image(systemName: "arrow.left.and.right")
+                        .font(.caption.bold())
+                    Text("カーソル移動中")
+                        .font(.caption.bold())
+                    Spacer()
+                }
+                .foregroundStyle(Color(red: 0.65, green: 0.82, blue: 1.0))
+            } else if composingString.isEmpty {
                 HStack {
                     Text("CurveFlick・\(modeLabel)")
                         .font(.caption)

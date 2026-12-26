@@ -1,4 +1,4 @@
-# CurveFlick iOS（v0.5.0）
+# CurveFlick iOS（v0.6.0）
 
 Macなしで **GitHub Actions（macOSランナー）** を使って `.ipa` をビルドし、Windowsから **Sideloadly / AltStore** でiPhoneに入れるためのプロジェクトです。
 
@@ -20,5 +20,6 @@ Macなしで **GitHub Actions（macOSランナー）** を使って `.ipa` を�
 ## 注意点
 
 - サイドロード時、App Group のID（`group.com.evac.curveflick`）は署名ツール側でチームID付きのIDに自動リマップされる場合があります。もしホストアプリとキーボード間で設定が共有されない場合は、Sideloadly/AltStoreのID設定または `LayoutStore.appGroupID` を自分のチーム環境に合わせて揃えてください。
-- `AzooKeyKanaKanjiConverter`（`v0.11.2`・デフォルト辞書＆絵文字辞書込み）を組み込んだオフライン日本語かな漢字変換に対応しています。
+- `AzooKeyKanaKanjiConverter`（`v0.11.2`・デフォルト辞書＆絵文字辞書込み）を組み込んだオフライン日本語かな漢字変換・学習履歴保存に対応しています。
+- 未確定文字がない状態で空白キーを長押しすると、左右ドラッグでカーソル移動ができます。
 - 無料Apple IDでのサイドロードは7日ごとの再署名が必要です（AltStoreなら同一Wi-Fi経由で更新しやすいです）。

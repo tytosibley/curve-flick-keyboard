@@ -6,9 +6,11 @@ struct KeyboardView: View {
     var isEditing: Bool
     var hasComposingText: Bool
     @Binding var selectedCell: (r: Int, c: Int)?
+    @Binding var isTrackpadMode: Bool
 
     var onCharInput: (String, KeyboardInputMode) -> Void
     var onSpace: (KeyboardInputMode) -> Void
+    var onMoveCursor: (Int) -> Void
     var onEnter: () -> Void
     var onBackspace: () -> Void
     var onModifyLast: () -> Void
@@ -19,9 +21,14 @@ struct KeyboardView: View {
     @State private var pressedKeyID: String? = nil
     @State private var popupText: String? = nil
     @State private var popupPoint: CGPoint = .zero
+    @State private var spaceHoldTimer: DispatchWorkItem? = nil
+    @State private var spaceLatestTranslationX: CGFloat = 0
+    @State private var trackpadAnchorX: CGFloat = 0
 
     private let spacing: CGFloat = 5
     private let flickThreshold: CGFloat = 26
+    private let trackpadHoldDelay: TimeInterval = 0.28
+    private let trackpadStepWidth: CGFloat = 14
 
     var body: some View {
         GeometryReader { geo in
@@ -68,6 +75,7 @@ struct KeyboardView: View {
         let bgColor: Color = {
             if def == nil { return Color.white.opacity(0.04) }
             if isSelected { return Color.accentColor.opacity(0.35) }
+            if def?.role == .space && isTrackpadMode { return Color.accentColor.opacity(0.5) }
             if isPressed { return Color(white: 0.36) }
             if def?.role == .enter && hasComposingText && !isEditing {
                 return Color.accentColor.opacity(0.55)
@@ -84,6 +92,9 @@ struct KeyboardView: View {
 
         let labelText: String = {
             guard let def = def else { return "" }
+            if !isEditing && def.role == .space && isTrackpadMode {
+                return "←→"
+            }
             if !isEditing && hasComposingText {
                 if def.role == .space { return "変換" }
                 if def.role == .enter { return "確定" }
@@ -119,6 +130,7 @@ struct KeyboardView: View {
                         .padding(.horizontal, 2)
                 }
             }
+            .opacity(isTrackpadMode && def?.role != .space ? 0.38 : 1.0)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
@@ -126,6 +138,12 @@ struct KeyboardView: View {
                         if isEditing { return }
                         guard let def = def else { return }
                         pressedKeyID = cell.id
+
+                        if def.role == .space && !hasComposingText {
+                            handleSpaceDragChanged(translationX: value.translation.width)
+                            return
+                        }
+
                         if def.role == .char, let chars = def.flickChars(for: inputMode) {
                             let dir = resolveFlickDirection(dx: value.translation.width, dy: value.translation.height)
                             let ch = (dir < chars.count && !chars[dir].isEmpty) ? chars[dir] : (chars.first ?? "")
@@ -141,9 +159,46 @@ struct KeyboardView: View {
                             return
                         }
                         guard let def = def else { return }
+
+                        if def.role == .space {
+                            let wasTrackpad = endSpaceHold()
+                            if wasTrackpad { return }
+                        }
+
                         handleKeyAction(def: def, dx: value.translation.width, dy: value.translation.height)
                     }
             )
+    }
+
+    private func handleSpaceDragChanged(translationX: CGFloat) {
+        spaceLatestTranslationX = translationX
+
+        if isTrackpadMode {
+            let delta = translationX - trackpadAnchorX
+            let steps = Int(delta / trackpadStepWidth)
+            if steps != 0 {
+                onMoveCursor(steps)
+                trackpadAnchorX += CGFloat(steps) * trackpadStepWidth
+            }
+            return
+        }
+
+        if spaceHoldTimer == nil {
+            let work = DispatchWorkItem {
+                trackpadAnchorX = spaceLatestTranslationX
+                isTrackpadMode = true
+            }
+            spaceHoldTimer = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + trackpadHoldDelay, execute: work)
+        }
+    }
+
+    private func endSpaceHold() -> Bool {
+        spaceHoldTimer?.cancel()
+        spaceHoldTimer = nil
+        let wasTrackpad = isTrackpadMode
+        isTrackpadMode = false
+        return wasTrackpad
     }
 
     private func handleEditTap(r: Int, c: Int) {

@@ -6,6 +6,7 @@ struct ContentView: View {
     @State private var inputMode: KeyboardInputMode = .kana
     @State private var isEditing = false
     @State private var selectedCell: (r: Int, c: Int)? = nil
+    @State private var isTrackpadMode = false
     @State private var testText = ""
     @State private var toastMessage: String? = nil
     @StateObject private var engine = JapaneseConversionEngine()
@@ -27,6 +28,7 @@ struct ContentView: View {
                             composingString: engine.composingString,
                             candidates: engine.candidates,
                             modeLabel: inputMode.label,
+                            isTrackpadMode: isTrackpadMode,
                             onCommitRaw: {
                                 if let raw = engine.commitRaw() {
                                     testText.append(raw)
@@ -45,6 +47,7 @@ struct ContentView: View {
                         isEditing: isEditing,
                         hasComposingText: engine.hasComposingText,
                         selectedCell: $selectedCell,
+                        isTrackpadMode: $isTrackpadMode,
                         onCharInput: { str, mode in
                             if mode == .kana {
                                 engine.insertKana(str)
@@ -60,6 +63,7 @@ struct ContentView: View {
                                 testText.append(mode == .kana ? "　" : " ")
                             }
                         },
+                        onMoveCursor: { _ in },
                         onEnter: {
                             if let raw = engine.commitRaw() {
                                 testText.append(raw)
