@@ -1,0 +1,10 @@
+{
+  "name": "CurveFlick",
+  "short_name": "CurveFlick",
+  "description": "湾曲・加重ボロノイ型カスタムフリックキーボード調整エディタ＆テスト",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "orientation": "portrait"
+}

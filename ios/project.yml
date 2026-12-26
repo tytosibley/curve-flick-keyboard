@@ -1,0 +1,50 @@
+name: CurveFlick
+options:
+  bundleIdPrefix: com.evac
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.4.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGNING_ALLOWED: NO
+    CODE_SIGNING_REQUIRED: NO
+
+targets:
+  CurveFlickApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: CurveFlickApp
+      - path: Shared
+    info:
+      path: CurveFlickApp/Info.plist
+    entitlements:
+      path: CurveFlickApp/CurveFlickApp.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.evac.curveflick
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    dependencies:
+      - target: CurveFlickKeyboard
+
+  CurveFlickKeyboard:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CurveFlickKeyboard
+      - path: Shared
+    info:
+      path: CurveFlickKeyboard/Info.plist
+    entitlements:
+      path: CurveFlickKeyboard/CurveFlickKeyboard.entitlements
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.evac.curveflick.keyboard
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
