@@ -5,10 +5,15 @@ options:
     iOS: "16.0"
   xcodeVersion: "15.0"
 
+packages:
+  AzooKeyKanaKanjiConverter:
+    url: https://github.com/azooKey/AzooKeyKanaKanjiConverter
+    exactVersion: 0.11.2
+
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    MARKETING_VERSION: "0.4.1"
+    MARKETING_VERSION: "0.5.0"
     CURRENT_PROJECT_VERSION: "1"
     DEVELOPMENT_TEAM: ""
     CODE_SIGNING_ALLOWED: NO
@@ -33,6 +38,8 @@ targets:
         INFOPLIST_FILE: CurveFlickApp/Info.plist
     dependencies:
       - target: CurveFlickKeyboard
+      - package: AzooKeyKanaKanjiConverter
+        product: KanaKanjiConverterModuleWithDefaultDictionary
 
   CurveFlickKeyboard:
     type: app-extension
@@ -49,3 +56,6 @@ targets:
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: CurveFlickKeyboard/Info.plist
+    dependencies:
+      - package: AzooKeyKanaKanjiConverter
+        product: KanaKanjiConverterModuleWithDefaultDictionary

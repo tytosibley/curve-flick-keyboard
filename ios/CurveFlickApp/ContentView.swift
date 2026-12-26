@@ -4,10 +4,11 @@ import UIKit
 struct ContentView: View {
     @State private var config: KeyboardLayoutConfig = LayoutStore.load()
     @State private var inputMode: KeyboardInputMode = .kana
-    @State private var isEditing = true
+    @State private var isEditing = false
     @State private var selectedCell: (r: Int, c: Int)? = nil
     @State private var testText = ""
     @State private var toastMessage: String? = nil
+    @StateObject private var engine = JapaneseConversionEngine()
 
     var body: some View {
         NavigationStack {
@@ -20,23 +21,69 @@ struct ContentView: View {
 
                 Divider()
 
-                VStack(spacing: 4) {
+                VStack(spacing: 0) {
+                    if !isEditing {
+                        CandidateBarView(
+                            composingString: engine.composingString,
+                            candidates: engine.candidates,
+                            modeLabel: inputMode.label,
+                            onCommitRaw: {
+                                if let raw = engine.commitRaw() {
+                                    testText.append(raw)
+                                }
+                            },
+                            onSelectCandidate: { candidate in
+                                let committed = engine.selectCandidate(candidate)
+                                testText.append(committed)
+                            }
+                        )
+                    }
+
                     KeyboardView(
                         config: $config,
                         inputMode: $inputMode,
                         isEditing: isEditing,
+                        hasComposingText: engine.hasComposingText,
                         selectedCell: $selectedCell,
-                        onTextInput: { str in
-                            testText.append(str)
+                        onCharInput: { str, mode in
+                            if mode == .kana {
+                                engine.insertKana(str)
+                            } else {
+                                if let raw = engine.commitRaw() { testText.append(raw) }
+                                testText.append(str)
+                            }
+                        },
+                        onSpace: { mode in
+                            if let committed = engine.commitFirstCandidateOrRaw() {
+                                testText.append(committed)
+                            } else {
+                                testText.append(mode == .kana ? "　" : " ")
+                            }
+                        },
+                        onEnter: {
+                            if let raw = engine.commitRaw() {
+                                testText.append(raw)
+                            } else {
+                                testText.append("\n")
+                            }
                         },
                         onBackspace: {
-                            if !testText.isEmpty { testText.removeLast() }
+                            if !engine.deleteBackward(), !testText.isEmpty {
+                                testText.removeLast()
+                            }
                         },
                         onModifyLast: {
+                            if engine.modifyLastCharacter() { return }
                             guard let last = testText.last,
                                   let next = KeyCatalog.modifierCycle[last] else { return }
                             testText.removeLast()
                             testText.append(next)
+                        },
+                        onModeChange: { nextMode in
+                            if nextMode != .kana, let raw = engine.commitRaw() {
+                                testText.append(raw)
+                            }
+                            inputMode = nextMode
                         },
                         onSwapCol1And5: {
                             config.swapCol1And5()
@@ -47,9 +94,7 @@ struct ContentView: View {
                             config.swapCells(r1: r1, c1: c1, r2: r2, c2: c2)
                             saveConfig()
                             showToast("キーを入れ替えました")
-                        },
-                        showGlobeKey: false,
-                        onAdvanceKeyboard: {}
+                        }
                     )
                     .frame(height: config.height)
                     .padding(.horizontal, 6)
@@ -63,12 +108,17 @@ struct ContentView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Picker("モード", selection: $isEditing) {
-                        Text("調整").tag(true)
                         Text("テスト").tag(false)
+                        Text("調整").tag(true)
                     }
                     .pickerStyle(.segmented)
                     .frame(width: 132)
-                    .onChange(of: isEditing) { _ in selectedCell = nil }
+                    .onChange(of: isEditing) { _ in
+                        selectedCell = nil
+                        if isEditing, let raw = engine.commitRaw() {
+                            testText.append(raw)
+                        }
+                    }
                 }
             }
             .overlay(alignment: .top) {
@@ -88,18 +138,27 @@ struct ContentView: View {
     private var testArea: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("テスト入力（\(inputMode.label)）")
+                Text("テスト入力（\(inputMode.label)・変換対応）")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
-                Button("消去") { testText = "" }
-                    .font(.caption.bold())
+                Button("消去") {
+                    engine.reset()
+                    testText = ""
+                }
+                .font(.caption.bold())
             }
             ScrollView {
-                Text(testText.isEmpty ? "下のキーボードで試せます" : testText)
-                    .font(.title3)
-                    .foregroundStyle(testText.isEmpty ? .secondary : .primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                if testText.isEmpty && engine.composingString.isEmpty {
+                    Text("下のキーボードでかな漢字変換を試せます")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    (Text(testText) + Text(engine.composingString).underline().foregroundColor(.accentColor))
+                        .font(.title3)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
             .padding(10)
             .background(Color(white: 0.1), in: RoundedRectangle(cornerRadius: 12))
@@ -162,8 +221,8 @@ struct ContentView: View {
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        Button("左手標準") { applyPreset(.leftBasic) }
-                        Button("右手反転") { applyPreset(.rightBasic) }
+                        Button("左手カスタム") { applyPreset(.leftBasic) }
+                        Button("右手入替") { applyPreset(.rightBasic) }
                         Button("均等") { applyPreset(.flat) }
                         Button("左右反転") {
                             config.mirror()

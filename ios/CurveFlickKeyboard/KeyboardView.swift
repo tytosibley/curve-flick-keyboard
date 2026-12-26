@@ -4,15 +4,17 @@ struct KeyboardView: View {
     @Binding var config: KeyboardLayoutConfig
     @Binding var inputMode: KeyboardInputMode
     var isEditing: Bool
+    var hasComposingText: Bool
     @Binding var selectedCell: (r: Int, c: Int)?
 
-    var onTextInput: (String) -> Void
+    var onCharInput: (String, KeyboardInputMode) -> Void
+    var onSpace: (KeyboardInputMode) -> Void
+    var onEnter: () -> Void
     var onBackspace: () -> Void
     var onModifyLast: () -> Void
+    var onModeChange: (KeyboardInputMode) -> Void
     var onSwapCol1And5: () -> Void
     var onCellSwap: (Int, Int, Int, Int) -> Void
-    var showGlobeKey: Bool
-    var onAdvanceKeyboard: () -> Void
 
     @State private var pressedKeyID: String? = nil
     @State private var popupText: String? = nil
@@ -67,6 +69,9 @@ struct KeyboardView: View {
             if def == nil { return Color.white.opacity(0.04) }
             if isSelected { return Color.accentColor.opacity(0.35) }
             if isPressed { return Color(white: 0.36) }
+            if def?.role == .enter && hasComposingText && !isEditing {
+                return Color.accentColor.opacity(0.55)
+            }
             if isModeActive { return Color(white: 0.27) }
             return def?.role == .char ? Color(white: 0.21) : Color(white: 0.16)
         }()
@@ -77,8 +82,20 @@ struct KeyboardView: View {
             return .white
         }()
 
+        let labelText: String = {
+            guard let def = def else { return "" }
+            if !isEditing && hasComposingText {
+                if def.role == .space { return "変換" }
+                if def.role == .enter { return "確定" }
+            }
+            return def.displayLabel(for: inputMode)
+        }()
+
         let fontSize: CGFloat = {
             guard let role = def?.role else { return 14 }
+            if !isEditing && hasComposingText && (role == .enter || role == .space) {
+                return 13
+            }
             switch role {
             case .char: return 22
             case .backspace, .enter, .hand: return 20
@@ -93,8 +110,8 @@ struct KeyboardView: View {
                     .stroke(isSelected ? Color.accentColor : Color.white.opacity(0.07), lineWidth: isSelected ? 2 : 1)
             )
             .overlay {
-                if let def = def {
-                    Text(def.displayLabel(for: inputMode))
+                if def != nil {
+                    Text(labelText)
                         .font(.system(size: fontSize, weight: .semibold))
                         .foregroundStyle(fgColor)
                         .lineLimit(1)
@@ -148,21 +165,21 @@ struct KeyboardView: View {
             guard let chars = def.flickChars(for: inputMode) else { return }
             let dir = resolveFlickDirection(dx: dx, dy: dy)
             let ch = (dir < chars.count && !chars[dir].isEmpty) ? chars[dir] : (chars.first ?? "")
-            if !ch.isEmpty { onTextInput(ch) }
+            if !ch.isEmpty { onCharInput(ch, inputMode) }
         case .backspace:
             onBackspace()
         case .space:
-            onTextInput(inputMode == .kana ? "　" : " ")
+            onSpace(inputMode)
         case .enter:
-            onTextInput("\n")
+            onEnter()
         case .modifier:
             onModifyLast()
         case .modeKana:
-            inputMode = .kana
+            onModeChange(.kana)
         case .modeABC:
-            inputMode = .abc
+            onModeChange(.abc)
         case .modeNum:
-            inputMode = .num
+            onModeChange(.num)
         case .hand:
             onSwapCol1And5()
         }

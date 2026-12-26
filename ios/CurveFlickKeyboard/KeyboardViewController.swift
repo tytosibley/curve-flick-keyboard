@@ -1,10 +1,12 @@
 import UIKit
 import SwiftUI
+import KanaKanjiConverterModuleWithDefaultDictionary
 
 @objc(KeyboardViewController)
 final class KeyboardViewController: UIInputViewController {
     private var heightConstraint: NSLayoutConstraint?
     private var hostingController: UIHostingController<KeyboardHostContainer>?
+    private let engine = JapaneseConversionEngine()
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -17,30 +19,104 @@ final class KeyboardViewController: UIInputViewController {
         updateHeight(LayoutStore.load().height)
     }
 
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        if let raw = engine.commitRaw() {
+            textDocumentProxy.insertText(raw)
+        }
+    }
+
+    private func syncMarkedText() {
+        let composing = engine.composingString
+        if composing.isEmpty {
+            textDocumentProxy.unmarkText()
+        } else {
+            textDocumentProxy.setMarkedText(
+                composing,
+                selectedRange: NSRange(location: composing.utf16.count, length: 0)
+            )
+        }
+    }
+
+    private func commitText(_ text: String) {
+        textDocumentProxy.insertText(text)
+        syncMarkedText()
+    }
+
     private func setupKeyboardView() {
         let initialConfig = LayoutStore.load()
         let rootView = KeyboardHostContainer(
             initialConfig: initialConfig,
-            onTextInput: { [weak self] text in
-                self?.textDocumentProxy.insertText(text)
+            engine: engine,
+            onCharInput: { [weak self] text, mode in
+                guard let self = self else { return }
+                if mode == .kana {
+                    self.engine.insertKana(text)
+                    self.syncMarkedText()
+                } else {
+                    if let raw = self.engine.commitRaw() {
+                        self.textDocumentProxy.insertText(raw)
+                    }
+                    self.textDocumentProxy.insertText(text)
+                }
+            },
+            onSpace: { [weak self] mode in
+                guard let self = self else { return }
+                if let committed = self.engine.commitFirstCandidateOrRaw() {
+                    self.commitText(committed)
+                } else {
+                    self.textDocumentProxy.insertText(mode == .kana ? "　" : " ")
+                }
+            },
+            onEnter: { [weak self] in
+                guard let self = self else { return }
+                if let raw = self.engine.commitRaw() {
+                    self.commitText(raw)
+                } else {
+                    self.textDocumentProxy.insertText("\n")
+                }
             },
             onBackspace: { [weak self] in
-                self?.textDocumentProxy.deleteBackward()
+                guard let self = self else { return }
+                if self.engine.deleteBackward() {
+                    self.syncMarkedText()
+                } else {
+                    self.textDocumentProxy.deleteBackward()
+                }
             },
             onModifyLast: { [weak self] in
-                guard let self = self,
-                      let context = self.textDocumentProxy.documentContextBeforeInput,
+                guard let self = self else { return }
+                if self.engine.modifyLastCharacter() {
+                    self.syncMarkedText()
+                    return
+                }
+                guard let context = self.textDocumentProxy.documentContextBeforeInput,
                       let last = context.last,
                       let next = KeyCatalog.modifierCycle[last] else { return }
                 self.textDocumentProxy.deleteBackward()
                 self.textDocumentProxy.insertText(String(next))
+            },
+            onSelectCandidate: { [weak self] candidate in
+                guard let self = self else { return }
+                let committed = self.engine.selectCandidate(candidate)
+                self.commitText(committed)
+            },
+            onCommitRaw: { [weak self] in
+                guard let self = self else { return }
+                if let raw = self.engine.commitRaw() {
+                    self.commitText(raw)
+                }
             },
             onHeightChanged: { [weak self] height in
                 self?.updateHeight(height)
             },
             showGlobeKey: needsInputModeSwitchKey,
             onAdvanceKeyboard: { [weak self] in
-                self?.advanceToNextInputMode()
+                guard let self = self else { return }
+                if let raw = self.engine.commitRaw() {
+                    self.textDocumentProxy.insertText(raw)
+                }
+                self.advanceToNextInputMode()
             }
         )
 
@@ -64,7 +140,8 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func updateHeight(_ height: Double) {
-        let total = CGFloat(height) + 34
+        // 候補バー(42) + キーボード高さ + 上下余白とフッター(36)
+        let total = CGFloat(height) + 78
         if let hc = heightConstraint {
             hc.constant = total
         } else {
@@ -78,29 +155,44 @@ final class KeyboardViewController: UIInputViewController {
 
 private struct KeyboardHostContainer: View {
     @State var config: KeyboardLayoutConfig
+    @ObservedObject var engine: JapaneseConversionEngine
     @State private var inputMode: KeyboardInputMode = .kana
     @State private var selectedCell: (r: Int, c: Int)? = nil
 
-    var onTextInput: (String) -> Void
+    var onCharInput: (String, KeyboardInputMode) -> Void
+    var onSpace: (KeyboardInputMode) -> Void
+    var onEnter: () -> Void
     var onBackspace: () -> Void
     var onModifyLast: () -> Void
+    var onSelectCandidate: (Candidate) -> Void
+    var onCommitRaw: () -> Void
     var onHeightChanged: (Double) -> Void
     var showGlobeKey: Bool
     var onAdvanceKeyboard: () -> Void
 
     init(
         initialConfig: KeyboardLayoutConfig,
-        onTextInput: @escaping (String) -> Void,
+        engine: JapaneseConversionEngine,
+        onCharInput: @escaping (String, KeyboardInputMode) -> Void,
+        onSpace: @escaping (KeyboardInputMode) -> Void,
+        onEnter: @escaping () -> Void,
         onBackspace: @escaping () -> Void,
         onModifyLast: @escaping () -> Void,
+        onSelectCandidate: @escaping (Candidate) -> Void,
+        onCommitRaw: @escaping () -> Void,
         onHeightChanged: @escaping (Double) -> Void,
         showGlobeKey: Bool,
         onAdvanceKeyboard: @escaping () -> Void
     ) {
         _config = State(initialValue: initialConfig)
-        self.onTextInput = onTextInput
+        self.engine = engine
+        self.onCharInput = onCharInput
+        self.onSpace = onSpace
+        self.onEnter = onEnter
         self.onBackspace = onBackspace
         self.onModifyLast = onModifyLast
+        self.onSelectCandidate = onSelectCandidate
+        self.onCommitRaw = onCommitRaw
         self.onHeightChanged = onHeightChanged
         self.showGlobeKey = showGlobeKey
         self.onAdvanceKeyboard = onAdvanceKeyboard
@@ -108,21 +200,36 @@ private struct KeyboardHostContainer: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            CandidateBarView(
+                composingString: engine.composingString,
+                candidates: engine.candidates,
+                modeLabel: inputMode.label,
+                onCommitRaw: onCommitRaw,
+                onSelectCandidate: onSelectCandidate
+            )
+
             KeyboardView(
                 config: $config,
                 inputMode: $inputMode,
                 isEditing: false,
+                hasComposingText: engine.hasComposingText,
                 selectedCell: $selectedCell,
-                onTextInput: onTextInput,
+                onCharInput: onCharInput,
+                onSpace: onSpace,
+                onEnter: onEnter,
                 onBackspace: onBackspace,
                 onModifyLast: onModifyLast,
+                onModeChange: { nextMode in
+                    if nextMode != .kana {
+                        onCommitRaw()
+                    }
+                    inputMode = nextMode
+                },
                 onSwapCol1And5: {
                     config.swapCol1And5()
                     LayoutStore.save(config)
                 },
-                onCellSwap: { _, _, _, _ in },
-                showGlobeKey: showGlobeKey,
-                onAdvanceKeyboard: onAdvanceKeyboard
+                onCellSwap: { _, _, _, _ in }
             )
             .frame(height: config.height)
             .padding(.horizontal, 6)
