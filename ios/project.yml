@@ -21,6 +21,7 @@ targets:
     sources:
       - path: CurveFlickApp
       - path: Shared
+      - path: CurveFlickKeyboard/KeyboardView.swift
     info:
       path: CurveFlickApp/Info.plist
     entitlements:
