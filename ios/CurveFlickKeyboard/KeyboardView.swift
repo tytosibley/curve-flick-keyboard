@@ -50,18 +50,6 @@ struct KeyboardView: View {
                         .allowsHitTesting(false)
                 }
             }
-            .overlay(alignment: .bottomLeading) {
-                if showGlobeKey && !isEditing {
-                    Button(action: onAdvanceKeyboard) {
-                        Image(systemName: "globe")
-                            .font(.system(size: 16))
-                            .foregroundStyle(.white.opacity(0.75))
-                            .frame(width: 32, height: 28)
-                    }
-                    .padding(.leading, 4)
-                    .padding(.bottom, -24)
-                }
-            }
         }
     }
 
@@ -109,6 +97,9 @@ struct KeyboardView: View {
                     Text(def.displayLabel(for: inputMode))
                         .font(.system(size: fontSize, weight: .semibold))
                         .foregroundStyle(fgColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.45)
+                        .padding(.horizontal, 2)
                 }
             }
             .contentShape(Rectangle())

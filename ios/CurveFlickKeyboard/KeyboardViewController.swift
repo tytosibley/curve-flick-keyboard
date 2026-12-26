@@ -127,7 +127,24 @@ private struct KeyboardHostContainer: View {
             .frame(height: config.height)
             .padding(.horizontal, 6)
             .padding(.top, 6)
-            .padding(.bottom, 28)
+
+            HStack {
+                if showGlobeKey {
+                    Button(action: onAdvanceKeyboard) {
+                        Image(systemName: "globe")
+                            .font(.system(size: 18))
+                            .foregroundStyle(.white.opacity(0.8))
+                            .frame(width: 44, height: 28)
+                    }
+                }
+                Spacer()
+                Text("CurveFlick \(inputMode.label)")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.35))
+                    .padding(.trailing, 8)
+            }
+            .frame(height: 28)
+            .padding(.horizontal, 4)
         }
         .background(Color(white: 0.05))
         .onAppear {

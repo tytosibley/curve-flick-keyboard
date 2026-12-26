@@ -1,6 +1,6 @@
 /**
  * CurveFlick プリセット＆フリック文字テーブル（グリッド版）
- * v0.4.0
+ * v0.4.1
  */
 (function (global) {
   'use strict';
@@ -63,27 +63,27 @@
    */
   const PRESETS = {
     'left-basic': {
-      name: '左手・標準配置',
-      colWidths: [0.95, 1.0, 1.0, 1.0, 1.15],
-      rowHeights: [1.0, 1.0, 1.0, 1.0],
-      height: 270,
+      name: '左手・カスタム（EVAC標準）',
+      colWidths: [0.4, 0.9, 0.9, 0.9, 1.65],
+      rowHeights: [0.9, 0.9, 0.9, 2.0],
+      height: 300,
       grid: [
-        ['bs',    'a',  'ka',   'sa',    'num'],
-        ['enter', 'ta', 'na',   'ha',    'abc'],
-        ['enter', 'ma', 'ya',   'ra',    'kana'],
-        ['mod',   'wa', 'punc', 'space', 'hand'],
+        ['bs',    'a',   'ka', 'sa',   'num'],
+        ['space', 'ta',  'na', 'ha',   'abc'],
+        ['enter', 'ma',  'ya', 'ra',   'kana'],
+        ['enter', 'mod', 'wa', 'punc', 'hand'],
       ],
     },
     'right-basic': {
-      name: '右手・左右反転',
-      colWidths: [1.15, 1.0, 1.0, 1.0, 0.95],
-      rowHeights: [1.0, 1.0, 1.0, 1.0],
-      height: 270,
+      name: '右手・列1/5入替',
+      colWidths: [1.65, 0.9, 0.9, 0.9, 0.4],
+      rowHeights: [0.9, 0.9, 0.9, 2.0],
+      height: 300,
       grid: [
-        ['num',  'sa',    'ka',   'a',  'bs'],
-        ['abc',  'ha',    'na',   'ta', 'enter'],
-        ['kana', 'ra',    'ya',   'ma', 'enter'],
-        ['hand', 'space', 'punc', 'wa', 'mod'],
+        ['num',  'a',   'ka', 'sa',   'bs'],
+        ['abc',  'ta',  'na', 'ha',   'space'],
+        ['kana', 'ma',  'ya', 'ra',   'enter'],
+        ['hand', 'mod', 'wa', 'punc', 'enter'],
       ],
     },
     'flat': {
@@ -92,10 +92,10 @@
       rowHeights: [1.0, 1.0, 1.0, 1.0],
       height: 260,
       grid: [
-        ['bs',    'a',  'ka',   'sa',    'num'],
-        ['enter', 'ta', 'na',   'ha',    'abc'],
-        ['enter', 'ma', 'ya',   'ra',    'kana'],
-        ['mod',   'wa', 'punc', 'space', 'hand'],
+        ['bs',    'a',   'ka', 'sa',   'num'],
+        ['space', 'ta',  'na', 'ha',   'abc'],
+        ['enter', 'ma',  'ya', 'ra',   'kana'],
+        ['enter', 'mod', 'wa', 'punc', 'hand'],
       ],
     },
   };

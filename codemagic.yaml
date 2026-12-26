@@ -35,6 +35,6 @@ workflows:
           mkdir -p ios/Payload
           cp -r ios/build/Build/Products/Release-iphoneos/CurveFlickApp.app ios/Payload/
           cd ios
-          zip -r CurveFlick-v0.4.0-unsigned.ipa Payload
+          zip -r CurveFlick-v0.4.1-unsigned.ipa Payload
     artifacts:
-      - ios/CurveFlick-v0.4.0-unsigned.ipa
+      - ios/CurveFlick-v0.4.1-unsigned.ipa

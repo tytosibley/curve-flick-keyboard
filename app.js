@@ -1,12 +1,13 @@
 /**
- * CurveFlick v0.4.0 メインロジック（シンプル・グリッド版）
+ * CurveFlick v0.4.1 メインロジック（シンプル・グリッド版）
  * 調整項目：キーの入れ替え／列の幅／行の幅／全体の高さ
  */
 (function () {
   'use strict';
 
-  const VERSION = '0.4.0';
+  const VERSION = '0.4.1';
   const STORAGE_KEY = 'curveflick_grid_v4';
+  const FALLBACK_STORAGE_KEYS = ['curveflick_grid_v3', 'curveflick_grid_v2'];
   const FLICK_THRESHOLD = 26;
 
   const { KEY_DEFS, MODIFIER_CYCLE, PRESETS, clone } = window.CurveFlickPresets;
@@ -42,6 +43,11 @@
     btnExportJson: document.getElementById('btnExportJson'),
     btnImportJson: document.getElementById('btnImportJson'),
     fileImport: document.getElementById('fileImport'),
+    jsonModal: document.getElementById('jsonModal'),
+    jsonOutput: document.getElementById('jsonOutput'),
+    btnCloseJsonModal: document.getElementById('btnCloseJsonModal'),
+    btnSelectJson: document.getElementById('btnSelectJson'),
+    btnDownloadJson: document.getElementById('btnDownloadJson'),
     toast: document.getElementById('toast'),
   };
 
@@ -65,13 +71,28 @@
   }
 
   function loadInitialLayout() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (isValidLayout(parsed)) return parsed;
-      }
-    } catch (_) {}
+    const keysToTry = [STORAGE_KEY, ...FALLBACK_STORAGE_KEYS];
+    for (const k of keysToTry) {
+      try {
+        const raw = localStorage.getItem(k);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (isValidLayout(parsed)) {
+            const migrated = {
+              name: parsed.name || '保存済み配置',
+              colWidths: parsed.colWidths,
+              rowHeights: parsed.rowHeights,
+              height: parsed.height,
+              grid: parsed.grid,
+            };
+            if (k !== STORAGE_KEY) {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            }
+            return migrated;
+          }
+        }
+      } catch (_) {}
+    }
     return clone(PRESETS['left-basic']);
   }
 
@@ -528,14 +549,37 @@
     updateTextDisplay();
   });
 
+  async function copyTextWithFallback(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '0';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
   el.btnCopyText.addEventListener('click', async () => {
     if (!typedText) return;
-    try {
-      await navigator.clipboard.writeText(typedText);
-      showToast('コピーしました');
-    } catch (_) {
-      showToast('コピーに失敗しました');
-    }
+    const ok = await copyTextWithFallback(typedText);
+    showToast(ok ? 'コピーしました' : 'コピーに失敗しました');
   });
 
   el.btnLoadPreset.addEventListener('click', () => {
@@ -555,12 +599,43 @@
   });
 
   el.btnExportJson.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(JSON.stringify({ version: VERSION, ...layout }, null, 2));
-      showToast('JSONをコピーしました');
-    } catch (_) {
-      showToast('コピーに失敗しました');
+    const json = JSON.stringify({ version: VERSION, ...layout }, null, 2);
+    const ok = await copyTextWithFallback(json);
+    el.jsonOutput.value = json;
+    el.jsonModal.classList.remove('hidden');
+    if (ok) {
+      showToast('JSONをコピーしました（下にも表示中）');
+    } else {
+      showToast('下の枠から全選択→コピーしてね');
     }
+  });
+
+  el.btnCloseJsonModal.addEventListener('click', () => {
+    el.jsonModal.classList.add('hidden');
+  });
+
+  el.btnSelectJson.addEventListener('click', () => {
+    el.jsonOutput.focus();
+    el.jsonOutput.select();
+    el.jsonOutput.setSelectionRange(0, el.jsonOutput.value.length);
+    try {
+      document.execCommand('copy');
+      showToast('全選択＆コピーを試しました');
+    } catch (_) {
+      showToast('全選択しました');
+    }
+  });
+
+  el.btnDownloadJson.addEventListener('click', () => {
+    const json = el.jsonOutput.value || JSON.stringify({ version: VERSION, ...layout }, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `curveflick-layout-v${VERSION}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('JSONファイルを保存しました');
   });
 
   el.btnImportJson.addEventListener('click', () => el.fileImport.click());

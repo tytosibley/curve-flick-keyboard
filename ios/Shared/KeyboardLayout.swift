@@ -8,28 +8,28 @@ struct KeyboardLayoutConfig: Codable, Equatable {
     var grid: [[String?]]
 
     static let leftBasic = KeyboardLayoutConfig(
-        name: "左手・標準配置",
-        colWidths: [0.95, 1.0, 1.0, 1.0, 1.15],
-        rowHeights: [1.0, 1.0, 1.0, 1.0],
-        height: 270,
+        name: "左手・カスタム",
+        colWidths: [0.4, 0.9, 0.9, 0.9, 1.65],
+        rowHeights: [0.9, 0.9, 0.9, 2.0],
+        height: 300,
         grid: [
-            ["bs",    "a",  "ka",   "sa",    "num"],
-            ["enter", "ta", "na",   "ha",    "abc"],
-            ["enter", "ma", "ya",   "ra",    "kana"],
-            ["mod",   "wa", "punc", "space", "hand"],
+            ["bs",    "a",   "ka", "sa",   "num"],
+            ["space", "ta",  "na", "ha",   "abc"],
+            ["enter", "ma",  "ya", "ra",   "kana"],
+            ["enter", "mod", "wa", "punc", "hand"],
         ]
     )
 
     static let rightBasic = KeyboardLayoutConfig(
-        name: "右手・左右反転",
-        colWidths: [1.15, 1.0, 1.0, 1.0, 0.95],
-        rowHeights: [1.0, 1.0, 1.0, 1.0],
-        height: 270,
+        name: "右手・列1/5入替",
+        colWidths: [1.65, 0.9, 0.9, 0.9, 0.4],
+        rowHeights: [0.9, 0.9, 0.9, 2.0],
+        height: 300,
         grid: [
-            ["num",  "sa",    "ka",   "a",  "bs"],
-            ["abc",  "ha",    "na",   "ta", "enter"],
-            ["kana", "ra",    "ya",   "ma", "enter"],
-            ["hand", "space", "punc", "wa", "mod"],
+            ["num",  "a",   "ka", "sa",   "bs"],
+            ["abc",  "ta",  "na", "ha",   "space"],
+            ["kana", "ma",  "ya", "ra",   "enter"],
+            ["hand", "mod", "wa", "punc", "enter"],
         ]
     )
 
@@ -39,10 +39,10 @@ struct KeyboardLayoutConfig: Codable, Equatable {
         rowHeights: [1.0, 1.0, 1.0, 1.0],
         height: 260,
         grid: [
-            ["bs",    "a",  "ka",   "sa",    "num"],
-            ["enter", "ta", "na",   "ha",    "abc"],
-            ["enter", "ma", "ya",   "ra",    "kana"],
-            ["mod",   "wa", "punc", "space", "hand"],
+            ["bs",    "a",   "ka", "sa",   "num"],
+            ["space", "ta",  "na", "ha",   "abc"],
+            ["enter", "ma",  "ya", "ra",   "kana"],
+            ["enter", "mod", "wa", "punc", "hand"],
         ]
     )
 
@@ -77,7 +77,7 @@ struct KeyboardLayoutConfig: Codable, Equatable {
 
 enum LayoutStore {
     static let appGroupID = "group.com.evac.curveflick"
-    static let storageKey = "curveflick_layout_v4"
+    static let storageKey = "curveflick_layout_v5"
 
     private static var defaults: UserDefaults {
         UserDefaults(suiteName: appGroupID) ?? .standard

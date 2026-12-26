@@ -8,15 +8,15 @@
   <meta name="apple-mobile-web-app-title" content="CurveFlick">
   <meta name="theme-color" content="#000000">
   <link rel="manifest" href="./manifest.json">
-  <link rel="stylesheet" href="./style.css">
-  <title>CurveFlick v0.4.0 - カスタムフリック</title>
+  <link rel="stylesheet" href="./style.css?v=0.4.1">
+  <title>CurveFlick v0.4.1 - カスタムフリック</title>
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
         <span class="brand-name">CurveFlick</span>
-        <span class="brand-ver">v0.4.0</span>
+        <span class="brand-ver">v0.4.1</span>
       </div>
       <div class="mode-switch" role="tablist" aria-label="モード切替">
         <button id="btnModeTest" class="mode-btn active" type="button" role="tab" aria-selected="true">入力</button>
@@ -83,9 +83,23 @@
     </main>
   </div>
 
+  <div id="jsonModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="レイアウトJSON">
+    <div class="modal-card">
+      <div class="modal-head">
+        <span>レイアウトJSON</span>
+        <button id="btnCloseJsonModal" class="chip-btn" type="button">閉じる</button>
+      </div>
+      <textarea id="jsonOutput" class="json-output" readonly></textarea>
+      <div class="modal-actions">
+        <button id="btnSelectJson" class="chip-btn" type="button">全選択</button>
+        <button id="btnDownloadJson" class="chip-btn" type="button">ファイル保存</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast hidden" role="status"></div>
 
-  <script src="./presets.js"></script>
-  <script src="./app.js"></script>
+  <script src="./presets.js?v=0.4.1"></script>
+  <script src="./app.js?v=0.4.1"></script>
 </body>
 </html>
