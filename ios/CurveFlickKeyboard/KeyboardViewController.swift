@@ -1,12 +1,14 @@
 import UIKit
 import SwiftUI
 
+@objc(KeyboardViewController)
 final class KeyboardViewController: UIInputViewController {
     private var heightConstraint: NSLayoutConstraint?
     private var hostingController: UIHostingController<KeyboardHostContainer>?
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        view.backgroundColor = UIColor(white: 0.05, alpha: 1.0)
         setupKeyboardView()
     }
 
@@ -67,7 +69,7 @@ final class KeyboardViewController: UIInputViewController {
             hc.constant = total
         } else {
             let hc = view.heightAnchor.constraint(equalToConstant: total)
-            hc.priority = .required
+            hc.priority = UILayoutPriority(999)
             hc.isActive = true
             heightConstraint = hc
         }
