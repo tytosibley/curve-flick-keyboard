@@ -1,0 +1,36 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build iOS IPA (Unsigned)
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Install XcodeGen
+        script: |
+          brew install xcodegen
+      - name: Generate Xcode project
+        script: |
+          cd ios
+          xcodegen generate
+      - name: Build unsigned Release app
+        script: |
+          cd ios
+          xcodebuild \
+            -project CurveFlick.xcodeproj \
+            -scheme CurveFlickApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+      - name: Package IPA
+        script: |
+          mkdir -p ios/Payload
+          cp -r ios/build/Build/Products/Release-iphoneos/CurveFlickApp.app ios/Payload/
+          cd ios
+          zip -r CurveFlick-v0.4.0-unsigned.ipa Payload
+    artifacts:
+      - ios/CurveFlick-v0.4.0-unsigned.ipa
