@@ -28,6 +28,8 @@ workflows:
             clean build
       - name: Package IPA
         script: |
+          echo "=== Keyboard Info.plist ==="
+          plutil -p ios/build/Build/Products/Release-iphoneos/CurveFlickApp.app/PlugIns/CurveFlickKeyboard.appex/Info.plist || true
           mkdir -p ios/Payload
           cp -r ios/build/Build/Products/Release-iphoneos/CurveFlickApp.app ios/Payload/
           cd ios
