@@ -80,7 +80,11 @@ enum LayoutStore {
     static let storageKey = "curveflick_layout_v5"
 
     private static var defaults: UserDefaults {
-        UserDefaults(suiteName: appGroupID) ?? .standard
+        if FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) != nil,
+           let shared = UserDefaults(suiteName: appGroupID) {
+            return shared
+        }
+        return .standard
     }
 
     static func load() -> KeyboardLayoutConfig {
