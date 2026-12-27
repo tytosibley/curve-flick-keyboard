@@ -6,24 +6,74 @@ enum KeyRole: String, Codable {
     case space
     case enter
     case modifier
-    case modeKana
-    case modeABC
-    case modeNum
+    case slot1
+    case slot2
+    case slot3
     case hand
 }
 
-enum KeyboardInputMode: String, Codable {
-    case kana
-    case abc
-    case num
+/// カスタムスロット（旧 ☆123 / ABC / かな）に割り当てられる機能
+enum CustomKeyAction: Codable, Equatable, Hashable {
+    case parenPair          // () 入力して中にカーソル移動
+    case bracketPair        // 「」 入力して中にカーソル移動
+    case doubleBracketPair  // 『』 入力して中にカーソル移動
+    case squareBracketPair  // 【】 入力して中にカーソル移動
+    case cursorLeft         // ←
+    case cursorRight        // →
+    case newline            // 改行
+    case fixedText(String)  // 任意の特定文字・定型文
+    case empty              // 割り当てなし
 
-    var label: String {
+    var displayLabel: String {
         switch self {
-        case .kana: return "かな"
-        case .abc: return "ABC"
-        case .num: return "数字"
+        case .parenPair: return "()"
+        case .bracketPair: return "「」"
+        case .doubleBracketPair: return "『』"
+        case .squareBracketPair: return "【】"
+        case .cursorLeft: return "←"
+        case .cursorRight: return "→"
+        case .newline: return "改行"
+        case .fixedText(let s): return s.isEmpty ? "文字" : s
+        case .empty: return "−"
         }
     }
+
+    var shortName: String {
+        switch self {
+        case .parenPair: return "() 中へ"
+        case .bracketPair: return "「」 中へ"
+        case .doubleBracketPair: return "『』 中へ"
+        case .squareBracketPair: return "【】 中へ"
+        case .cursorLeft: return "← 移動"
+        case .cursorRight: return "→ 移動"
+        case .newline: return "改行"
+        case .fixedText(let s): return "文字:\(s)"
+        case .empty: return "なし"
+        }
+    }
+
+    static let presets: [CustomKeyAction] = [
+        .parenPair,
+        .bracketPair,
+        .doubleBracketPair,
+        .squareBracketPair,
+        .cursorLeft,
+        .cursorRight,
+        .newline,
+        .fixedText("ー"),
+        .fixedText("…"),
+        .fixedText("・"),
+        .fixedText("ｗ"),
+        .fixedText("！？"),
+        .fixedText("〜"),
+        .empty,
+    ]
+}
+
+struct UserDictionaryEntry: Codable, Equatable, Identifiable, Hashable {
+    var id: UUID = UUID()
+    var reading: String
+    var word: String
 }
 
 struct KeyDefinition {
@@ -32,50 +82,49 @@ struct KeyDefinition {
     let label: String
     /// [center, left, up, right, down]
     let kana: [String]?
-    let abc: [String]?
-    let num: [String]?
 
-    func flickChars(for mode: KeyboardInputMode) -> [String]? {
-        switch mode {
-        case .kana: return kana
-        case .abc: return abc
-        case .num: return num
+    func displayLabel(slotActions: [String: CustomKeyAction]) -> String {
+        switch role {
+        case .slot1: return (slotActions["slot1"] ?? .parenPair).displayLabel
+        case .slot2: return (slotActions["slot2"] ?? .bracketPair).displayLabel
+        case .slot3: return (slotActions["slot3"] ?? .fixedText("ー")).displayLabel
+        default: return label
         }
-    }
-
-    func displayLabel(for mode: KeyboardInputMode) -> String {
-        guard role == .char, let chars = flickChars(for: mode), let first = chars.first, !first.isEmpty else {
-            return label
-        }
-        if mode == .abc && id != "a" && id != "wa" && id != "punc" {
-            return first.uppercased()
-        }
-        return first
     }
 }
 
 enum KeyCatalog {
     static let all: [String: KeyDefinition] = [
-        "bs":    KeyDefinition(id: "bs",    role: .backspace, label: "⌫",   kana: nil,                         abc: nil,                        num: nil),
-        "space": KeyDefinition(id: "space", role: .space,     label: "空白", kana: nil,                         abc: nil,                        num: nil),
-        "enter": KeyDefinition(id: "enter", role: .enter,     label: "⏎",   kana: nil,                         abc: nil,                        num: nil),
-        "mod":   KeyDefinition(id: "mod",   role: .modifier,  label: "ﾞﾟ小", kana: nil,                         abc: nil,                        num: nil),
-        "a":     KeyDefinition(id: "a",     role: .char,      label: "あ",   kana: ["あ", "い", "う", "え", "お"], abc: ["@", "#", "/", "_", "&"],  num: ["1", "", "", "", ""]),
-        "ka":    KeyDefinition(id: "ka",    role: .char,      label: "か",   kana: ["か", "き", "く", "け", "こ"], abc: ["a", "b", "c", "", ""],    num: ["2", "", "", "", ""]),
-        "sa":    KeyDefinition(id: "sa",    role: .char,      label: "さ",   kana: ["さ", "し", "す", "せ", "そ"], abc: ["d", "e", "f", "", ""],    num: ["3", "", "", "", ""]),
-        "ta":    KeyDefinition(id: "ta",    role: .char,      label: "た",   kana: ["た", "ち", "つ", "て", "と"], abc: ["g", "h", "i", "", ""],    num: ["4", "", "", "", ""]),
-        "na":    KeyDefinition(id: "na",    role: .char,      label: "な",   kana: ["な", "に", "ぬ", "ね", "の"], abc: ["j", "k", "l", "", ""],    num: ["5", "", "", "", ""]),
-        "ha":    KeyDefinition(id: "ha",    role: .char,      label: "は",   kana: ["は", "ひ", "ふ", "へ", "ほ"], abc: ["m", "n", "o", "", ""],    num: ["6", "", "", "", ""]),
-        "ma":    KeyDefinition(id: "ma",    role: .char,      label: "ま",   kana: ["ま", "み", "む", "め", "も"], abc: ["p", "q", "r", "s", ""],   num: ["7", "", "", "", ""]),
-        "ya":    KeyDefinition(id: "ya",    role: .char,      label: "や",   kana: ["や", "（", "ゆ", "）", "よ"], abc: ["t", "u", "v", "", ""],    num: ["8", "", "", "", ""]),
-        "ra":    KeyDefinition(id: "ra",    role: .char,      label: "ら",   kana: ["ら", "り", "る", "れ", "ろ"], abc: ["w", "x", "y", "z", ""],   num: ["9", "", "", "", ""]),
-        "wa":    KeyDefinition(id: "wa",    role: .char,      label: "わ",   kana: ["わ", "を", "ん", "ー", "〜"], abc: ["'", "\"", ":", ";", ""],  num: ["0", "(", ")", "-", "+"]),
-        "punc":  KeyDefinition(id: "punc",  role: .char,      label: "、。", kana: ["、", "。", "？", "！", "…"], abc: [".", ",", "?", "!", ""],   num: [".", ",", "?", "!", "*"]),
-        "num":   KeyDefinition(id: "num",   role: .modeNum,   label: "☆123", kana: nil,                         abc: nil,                        num: nil),
-        "abc":   KeyDefinition(id: "abc",   role: .modeABC,   label: "ABC",  kana: nil,                         abc: nil,                        num: nil),
-        "kana":  KeyDefinition(id: "kana",  role: .modeKana,  label: "かな", kana: nil,                         abc: nil,                        num: nil),
-        "hand":  KeyDefinition(id: "hand",  role: .hand,      label: "🖐",   kana: nil,                         abc: nil,                        num: nil),
+        "bs":    KeyDefinition(id: "bs",    role: .backspace, label: "⌫",   kana: nil),
+        "space": KeyDefinition(id: "space", role: .space,     label: "空白", kana: nil),
+        "enter": KeyDefinition(id: "enter", role: .enter,     label: "⏎",   kana: nil),
+        "mod":   KeyDefinition(id: "mod",   role: .modifier,  label: "ﾞﾟ小", kana: nil),
+        "a":     KeyDefinition(id: "a",     role: .char,      label: "あ",   kana: ["あ", "い", "う", "え", "お"]),
+        "ka":    KeyDefinition(id: "ka",    role: .char,      label: "か",   kana: ["か", "き", "く", "け", "こ"]),
+        "sa":    KeyDefinition(id: "sa",    role: .char,      label: "さ",   kana: ["さ", "し", "す", "せ", "そ"]),
+        "ta":    KeyDefinition(id: "ta",    role: .char,      label: "た",   kana: ["た", "ち", "つ", "て", "と"]),
+        "na":    KeyDefinition(id: "na",    role: .char,      label: "な",   kana: ["な", "に", "ぬ", "ね", "の"]),
+        "ha":    KeyDefinition(id: "ha",    role: .char,      label: "は",   kana: ["は", "ひ", "ふ", "へ", "ほ"]),
+        "ma":    KeyDefinition(id: "ma",    role: .char,      label: "ま",   kana: ["ま", "み", "む", "め", "も"]),
+        "ya":    KeyDefinition(id: "ya",    role: .char,      label: "や",   kana: ["や", "（", "ゆ", "）", "よ"]),
+        "ra":    KeyDefinition(id: "ra",    role: .char,      label: "ら",   kana: ["ら", "り", "る", "れ", "ろ"]),
+        "wa":    KeyDefinition(id: "wa",    role: .char,      label: "わ",   kana: ["わ", "を", "ん", "ー", "〜"]),
+        "punc":  KeyDefinition(id: "punc",  role: .char,      label: "、。", kana: ["、", "。", "？", "！", "…"]),
+        "slot1": KeyDefinition(id: "slot1", role: .slot1,     label: "()",   kana: nil),
+        "slot2": KeyDefinition(id: "slot2", role: .slot2,     label: "「」", kana: nil),
+        "slot3": KeyDefinition(id: "slot3", role: .slot3,     label: "ー",   kana: nil),
+        "hand":  KeyDefinition(id: "hand",  role: .hand,      label: "🖐",   kana: nil),
     ]
+
+    /// 旧バージョンのキーID（num/abc/kana）を新スロットIDへ正規化
+    static func normalizedID(_ raw: String?) -> String? {
+        switch raw {
+        case "num": return "slot1"
+        case "abc": return "slot2"
+        case "kana": return "slot3"
+        default: return raw
+        }
+    }
 
     static let modifierCycle: [Character: Character] = {
         let groups: [[Character]] = [
@@ -86,11 +135,6 @@ enum KeyCatalog {
             ["は", "ば", "ぱ"], ["ひ", "び", "ぴ"], ["ふ", "ぶ", "ぷ"], ["へ", "べ", "ぺ"], ["ほ", "ぼ", "ぽ"],
             ["や", "ゃ"], ["ゆ", "ゅ"], ["よ", "ょ"],
             ["わ", "ゎ"],
-            ["a", "A"], ["b", "B"], ["c", "C"], ["d", "D"], ["e", "E"],
-            ["f", "F"], ["g", "G"], ["h", "H"], ["i", "I"], ["j", "J"],
-            ["k", "K"], ["l", "L"], ["m", "M"], ["n", "N"], ["o", "O"],
-            ["p", "P"], ["q", "Q"], ["r", "R"], ["s", "S"], ["t", "T"],
-            ["u", "U"], ["v", "V"], ["w", "W"], ["x", "X"], ["y", "Y"], ["z", "Z"],
         ]
         var map: [Character: Character] = [:]
         for group in groups {

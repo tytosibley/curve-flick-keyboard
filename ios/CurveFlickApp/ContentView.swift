@@ -3,10 +3,10 @@ import UIKit
 
 struct ContentView: View {
     @State private var config: KeyboardLayoutConfig = LayoutStore.load()
-    @State private var inputMode: KeyboardInputMode = .kana
     @State private var isEditing = false
     @State private var selectedCell: (r: Int, c: Int)? = nil
     @State private var isTrackpadMode = false
+    @State private var isCandidatesExpanded = false
     @State private var testText = ""
     @State private var toastMessage: String? = nil
     @StateObject private var engine = JapaneseConversionEngine()
@@ -25,81 +25,92 @@ struct ContentView: View {
                 VStack(spacing: 0) {
                     if !isEditing {
                         CandidateBarView(
-                            composingString: engine.composingString,
                             candidates: engine.candidates,
-                            modeLabel: inputMode.label,
+                            postPredictions: engine.postPredictions,
                             isTrackpadMode: isTrackpadMode,
-                            onCommitRaw: {
-                                if let raw = engine.commitRaw() {
-                                    testText.append(raw)
-                                }
-                            },
+                            isExpanded: $isCandidatesExpanded,
                             onSelectCandidate: { candidate in
                                 let committed = engine.selectCandidate(candidate)
                                 testText.append(committed)
+                            },
+                            onSelectPrediction: { pred in
+                                let text = engine.selectPostPrediction(pred)
+                                testText.append(text)
                             }
                         )
                     }
 
-                    KeyboardView(
-                        config: $config,
-                        inputMode: $inputMode,
-                        isEditing: isEditing,
-                        hasComposingText: engine.hasComposingText,
-                        selectedCell: $selectedCell,
-                        isTrackpadMode: $isTrackpadMode,
-                        onCharInput: { str, mode in
-                            if mode == .kana {
+                    ZStack {
+                        KeyboardView(
+                            config: $config,
+                            isEditing: isEditing,
+                            hasComposingText: engine.hasComposingText,
+                            selectedCell: $selectedCell,
+                            isTrackpadMode: $isTrackpadMode,
+                            onCharInput: { str in
                                 engine.insertKana(str)
-                            } else {
-                                if let raw = engine.commitRaw() { testText.append(raw) }
-                                testText.append(str)
-                            }
-                        },
-                        onSpace: { mode in
-                            if let committed = engine.commitFirstCandidateOrRaw() {
-                                testText.append(committed)
-                            } else {
-                                testText.append(mode == .kana ? "　" : " ")
-                            }
-                        },
-                        onMoveCursor: { _ in },
-                        onEnter: {
-                            if let raw = engine.commitRaw() {
-                                testText.append(raw)
-                            } else {
-                                testText.append("\n")
-                            }
-                        },
-                        onBackspace: {
-                            if !engine.deleteBackward(), !testText.isEmpty {
+                            },
+                            onSpace: {
+                                if let committed = engine.commitFirstCandidateOrRaw() {
+                                    testText.append(committed)
+                                } else {
+                                    engine.clearPostPredictions()
+                                    testText.append("　")
+                                }
+                            },
+                            onMoveCursor: { _ in },
+                            onEnter: {
+                                if let raw = engine.commitRaw() {
+                                    testText.append(raw)
+                                } else {
+                                    engine.clearPostPredictions()
+                                    testText.append("\n")
+                                }
+                            },
+                            onBackspace: {
+                                if !engine.deleteBackward(), !testText.isEmpty {
+                                    testText.removeLast()
+                                }
+                            },
+                            onModifyLast: {
+                                if engine.modifyLastCharacter() { return }
+                                guard let last = testText.last,
+                                      let next = KeyCatalog.modifierCycle[last] else { return }
                                 testText.removeLast()
+                                testText.append(next)
+                            },
+                            onCustomAction: { action in
+                                handleTestCustomAction(action)
+                            },
+                            onSwapCol1And5: {
+                                config.swapCol1And5()
+                                saveConfig()
+                                showToast("列1と列5を入れ替えました")
+                            },
+                            onCellSwap: { r1, c1, r2, c2 in
+                                config.swapCells(r1: r1, c1: c1, r2: r2, c2: c2)
+                                saveConfig()
+                                showToast("キーを入れ替えました")
                             }
-                        },
-                        onModifyLast: {
-                            if engine.modifyLastCharacter() { return }
-                            guard let last = testText.last,
-                                  let next = KeyCatalog.modifierCycle[last] else { return }
-                            testText.removeLast()
-                            testText.append(next)
-                        },
-                        onModeChange: { nextMode in
-                            if nextMode != .kana, let raw = engine.commitRaw() {
-                                testText.append(raw)
-                            }
-                            inputMode = nextMode
-                        },
-                        onSwapCol1And5: {
-                            config.swapCol1And5()
-                            saveConfig()
-                            showToast("列1と列5を入れ替えました")
-                        },
-                        onCellSwap: { r1, c1, r2, c2 in
-                            config.swapCells(r1: r1, c1: c1, r2: r2, c2: c2)
-                            saveConfig()
-                            showToast("キーを入れ替えました")
+                        )
+
+                        if !isEditing && isCandidatesExpanded {
+                            ExpandedCandidateGridView(
+                                candidates: engine.candidates,
+                                postPredictions: engine.postPredictions,
+                                onSelectCandidate: { candidate in
+                                    isCandidatesExpanded = false
+                                    let committed = engine.selectCandidate(candidate)
+                                    testText.append(committed)
+                                },
+                                onSelectPrediction: { pred in
+                                    isCandidatesExpanded = false
+                                    let text = engine.selectPostPrediction(pred)
+                                    testText.append(text)
+                                }
+                            )
                         }
-                    )
+                    }
                     .frame(height: config.height)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 8)
@@ -119,6 +130,7 @@ struct ContentView: View {
                     .frame(width: 132)
                     .onChange(of: isEditing) { _ in
                         selectedCell = nil
+                        isCandidatesExpanded = false
                         if isEditing, let raw = engine.commitRaw() {
                             testText.append(raw)
                         }
@@ -136,13 +148,30 @@ struct ContentView: View {
                         .transition(.opacity)
                 }
             }
+            .onAppear {
+                engine.maxCandidates = config.maxCandidates
+                engine.applyUserDictionary(config.userDictionary)
+            }
+        }
+    }
+
+    private func handleTestCustomAction(_ action: CustomKeyAction) {
+        if let raw = engine.commitRaw() { testText.append(raw) }
+        switch action {
+        case .parenPair: testText.append("()")
+        case .bracketPair: testText.append("「」")
+        case .doubleBracketPair: testText.append("『』")
+        case .squareBracketPair: testText.append("【】")
+        case .newline: testText.append("\n")
+        case .fixedText(let s): testText.append(s)
+        case .cursorLeft, .cursorRight, .empty: break
         }
     }
 
     private var testArea: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("テスト入力（\(inputMode.label)・変換対応）")
+                Text("テスト入力（かな専用・変換＆予測対応）")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -154,8 +183,8 @@ struct ContentView: View {
             }
             ScrollView {
                 if testText.isEmpty && engine.composingString.isEmpty {
-                    Text("下のキーボードでかな漢字変換を試せます")
-                        .font(.title3)
+                    Text("下のキーボードで試せます（設定調整はメモアプリ等のキーボード右下「調整」からも可能）")
+                        .font(.subheadline)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
@@ -174,7 +203,7 @@ struct ContentView: View {
     private var editorPanel: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("キーをタップ→別マスをタップで入れ替え（🖐で列1と列5を入れ替え）")
+                Text("※サイドロード環境ではメモアプリ側のキーボード右下「調整」ボタンから調整してください。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -243,6 +272,8 @@ struct ContentView: View {
                             if let str = UIPasteboard.general.string,
                                let imported = LayoutStore.fromJSONString(str) {
                                 config = imported
+                                engine.maxCandidates = imported.maxCandidates
+                                engine.applyUserDictionary(imported.userDictionary)
                                 saveConfig()
                                 showToast("JSONを読み込みました")
                             } else {
@@ -260,7 +291,7 @@ struct ContentView: View {
     }
 
     private func applyPreset(_ preset: KeyboardLayoutConfig) {
-        config = preset
+        config = config.applyingPresetGeometry(preset)
         selectedCell = nil
         saveConfig()
         showToast("\(preset.name ?? "プリセット")を読み込みました")

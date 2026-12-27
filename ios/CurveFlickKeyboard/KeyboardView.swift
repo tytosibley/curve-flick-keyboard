@@ -2,33 +2,38 @@ import SwiftUI
 
 struct KeyboardView: View {
     @Binding var config: KeyboardLayoutConfig
-    @Binding var inputMode: KeyboardInputMode
     var isEditing: Bool
     var hasComposingText: Bool
     @Binding var selectedCell: (r: Int, c: Int)?
     @Binding var isTrackpadMode: Bool
 
-    var onCharInput: (String, KeyboardInputMode) -> Void
-    var onSpace: (KeyboardInputMode) -> Void
+    var onCharInput: (String) -> Void
+    var onSpace: () -> Void
     var onMoveCursor: (Int) -> Void
     var onEnter: () -> Void
     var onBackspace: () -> Void
     var onModifyLast: () -> Void
-    var onModeChange: (KeyboardInputMode) -> Void
+    var onCustomAction: (CustomKeyAction) -> Void
     var onSwapCol1And5: () -> Void
     var onCellSwap: (Int, Int, Int, Int) -> Void
 
     @State private var pressedKeyID: String? = nil
     @State private var popupText: String? = nil
     @State private var popupPoint: CGPoint = .zero
+
+    // 空白ホールド・カーソル移動用
     @State private var spaceHoldTimer: DispatchWorkItem? = nil
     @State private var spaceLatestTranslationX: CGFloat = 0
     @State private var trackpadAnchorX: CGFloat = 0
 
+    // バックスペース長押し連続削除用
+    @State private var bsHoldWorkItem: DispatchWorkItem? = nil
+    @State private var bsRepeatTimer: Timer? = nil
+    @State private var bsDidRepeat = false
+
     private let spacing: CGFloat = 5
     private let flickThreshold: CGFloat = 26
-    private let trackpadHoldDelay: TimeInterval = 0.28
-    private let trackpadStepWidth: CGFloat = 14
+    private let trackpadHoldDelay: TimeInterval = 0.22
 
     var body: some View {
         GeometryReader { geo in
@@ -60,6 +65,10 @@ struct KeyboardView: View {
                 }
             }
         }
+        .onDisappear {
+            cancelBackspaceRepeat()
+            _ = endSpaceHold()
+        }
     }
 
     @ViewBuilder
@@ -67,10 +76,6 @@ struct KeyboardView: View {
         let def = cell.keyID.flatMap { KeyCatalog.all[$0] }
         let isSelected = selectedCell?.r == cell.r && selectedCell?.c == cell.c
         let isPressed = pressedKeyID == cell.id
-        let isModeActive =
-            (def?.role == .modeKana && inputMode == .kana) ||
-            (def?.role == .modeABC && inputMode == .abc) ||
-            (def?.role == .modeNum && inputMode == .num)
 
         let bgColor: Color = {
             if def == nil { return Color.white.opacity(0.04) }
@@ -80,14 +85,7 @@ struct KeyboardView: View {
             if def?.role == .enter && hasComposingText && !isEditing {
                 return Color.accentColor.opacity(0.55)
             }
-            if isModeActive { return Color(white: 0.27) }
             return def?.role == .char ? Color(white: 0.21) : Color(white: 0.16)
-        }()
-
-        let fgColor: Color = {
-            if def == nil { return .clear }
-            if isModeActive { return Color(red: 0.65, green: 0.81, blue: 1.0) }
-            return .white
         }()
 
         let labelText: String = {
@@ -99,7 +97,7 @@ struct KeyboardView: View {
                 if def.role == .space { return "変換" }
                 if def.role == .enter { return "確定" }
             }
-            return def.displayLabel(for: inputMode)
+            return def.displayLabel(slotActions: config.slotActions)
         }()
 
         let fontSize: CGFloat = {
@@ -110,6 +108,7 @@ struct KeyboardView: View {
             switch role {
             case .char: return 22
             case .backspace, .enter, .hand: return 20
+            case .slot1, .slot2, .slot3: return 16
             default: return 13
             }
         }()
@@ -124,7 +123,7 @@ struct KeyboardView: View {
                 if def != nil {
                     Text(labelText)
                         .font(.system(size: fontSize, weight: .semibold))
-                        .foregroundStyle(fgColor)
+                        .foregroundStyle(.white)
                         .lineLimit(1)
                         .minimumScaleFactor(0.45)
                         .padding(.horizontal, 2)
@@ -139,12 +138,17 @@ struct KeyboardView: View {
                         guard let def = def else { return }
                         pressedKeyID = cell.id
 
+                        if def.role == .backspace {
+                            beginBackspaceHoldIfNeeded()
+                            return
+                        }
+
                         if def.role == .space && !hasComposingText {
                             handleSpaceDragChanged(translationX: value.translation.width)
                             return
                         }
 
-                        if def.role == .char, let chars = def.flickChars(for: inputMode) {
+                        if def.role == .char, let chars = def.kana {
                             let dir = resolveFlickDirection(dx: value.translation.width, dy: value.translation.height)
                             let ch = (dir < chars.count && !chars[dir].isEmpty) ? chars[dir] : (chars.first ?? "")
                             popupText = ch
@@ -160,6 +164,14 @@ struct KeyboardView: View {
                         }
                         guard let def = def else { return }
 
+                        if def.role == .backspace {
+                            let repeated = cancelBackspaceRepeat()
+                            if !repeated {
+                                onBackspace()
+                            }
+                            return
+                        }
+
                         if def.role == .space {
                             let wasTrackpad = endSpaceHold()
                             if wasTrackpad { return }
@@ -170,15 +182,49 @@ struct KeyboardView: View {
             )
     }
 
+    // MARK: - Backspace Hold Repeat
+
+    private func beginBackspaceHoldIfNeeded() {
+        guard bsHoldWorkItem == nil, bsRepeatTimer == nil else { return }
+        bsDidRepeat = false
+        let delay = max(0.15, config.bsHoldDelay)
+        let interval = max(0.03, config.bsRepeatInterval)
+        let work = DispatchWorkItem {
+            bsDidRepeat = true
+            onBackspace()
+            bsRepeatTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { _ in
+                DispatchQueue.main.async {
+                    onBackspace()
+                }
+            }
+        }
+        bsHoldWorkItem = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    @discardableResult
+    private func cancelBackspaceRepeat() -> Bool {
+        bsHoldWorkItem?.cancel()
+        bsHoldWorkItem = nil
+        bsRepeatTimer?.invalidate()
+        bsRepeatTimer = nil
+        let did = bsDidRepeat
+        bsDidRepeat = false
+        return did
+    }
+
+    // MARK: - Space Hold Trackpad
+
     private func handleSpaceDragChanged(translationX: CGFloat) {
         spaceLatestTranslationX = translationX
+        let stepWidth = CGFloat(max(2.0, config.cursorStepWidth))
 
         if isTrackpadMode {
             let delta = translationX - trackpadAnchorX
-            let steps = Int(delta / trackpadStepWidth)
+            let steps = Int(delta / stepWidth)
             if steps != 0 {
                 onMoveCursor(steps)
-                trackpadAnchorX += CGFloat(steps) * trackpadStepWidth
+                trackpadAnchorX += CGFloat(steps) * stepWidth
             }
             return
         }
@@ -201,6 +247,8 @@ struct KeyboardView: View {
         return wasTrackpad
     }
 
+    // MARK: - Edit & Key Actions
+
     private func handleEditTap(r: Int, c: Int) {
         if let prev = selectedCell {
             if prev.r == r && prev.c == c {
@@ -217,24 +265,24 @@ struct KeyboardView: View {
     private func handleKeyAction(def: KeyDefinition, dx: CGFloat, dy: CGFloat) {
         switch def.role {
         case .char:
-            guard let chars = def.flickChars(for: inputMode) else { return }
+            guard let chars = def.kana else { return }
             let dir = resolveFlickDirection(dx: dx, dy: dy)
             let ch = (dir < chars.count && !chars[dir].isEmpty) ? chars[dir] : (chars.first ?? "")
-            if !ch.isEmpty { onCharInput(ch, inputMode) }
+            if !ch.isEmpty { onCharInput(ch) }
         case .backspace:
             onBackspace()
         case .space:
-            onSpace(inputMode)
+            onSpace()
         case .enter:
             onEnter()
         case .modifier:
             onModifyLast()
-        case .modeKana:
-            onModeChange(.kana)
-        case .modeABC:
-            onModeChange(.abc)
-        case .modeNum:
-            onModeChange(.num)
+        case .slot1:
+            onCustomAction(config.slotActions["slot1"] ?? .parenPair)
+        case .slot2:
+            onCustomAction(config.slotActions["slot2"] ?? .bracketPair)
+        case .slot3:
+            onCustomAction(config.slotActions["slot3"] ?? .fixedText("ー"))
         case .hand:
             onSwapCol1And5()
         }

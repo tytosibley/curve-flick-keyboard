@@ -7,15 +7,77 @@ struct KeyboardLayoutConfig: Codable, Equatable {
     var height: Double
     var grid: [[String?]]
 
+    // v0.8.0 拡張設定
+    var bsHoldDelay: Double
+    var bsRepeatInterval: Double
+    var maxCandidates: Int
+    var cursorStepWidth: Double
+    var slotActions: [String: CustomKeyAction]
+    var userDictionary: [UserDictionaryEntry]
+
+    static let defaultSlotActions: [String: CustomKeyAction] = [
+        "slot1": .parenPair,
+        "slot2": .bracketPair,
+        "slot3": .fixedText("ー"),
+    ]
+
+    init(
+        name: String? = nil,
+        colWidths: [Double],
+        rowHeights: [Double],
+        height: Double,
+        grid: [[String?]],
+        bsHoldDelay: Double = 0.50,
+        bsRepeatInterval: Double = 0.10,
+        maxCandidates: Int = 30,
+        cursorStepWidth: Double = 7.0,
+        slotActions: [String: CustomKeyAction] = defaultSlotActions,
+        userDictionary: [UserDictionaryEntry] = []
+    ) {
+        self.name = name
+        self.colWidths = colWidths
+        self.rowHeights = rowHeights
+        self.height = height
+        self.grid = grid.map { row in row.map { KeyCatalog.normalizedID($0) } }
+        self.bsHoldDelay = bsHoldDelay
+        self.bsRepeatInterval = bsRepeatInterval
+        self.maxCandidates = maxCandidates
+        self.cursorStepWidth = cursorStepWidth
+        self.slotActions = slotActions
+        self.userDictionary = userDictionary
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case name, colWidths, rowHeights, height, grid
+        case bsHoldDelay, bsRepeatInterval, maxCandidates, cursorStepWidth
+        case slotActions, userDictionary
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.name = try c.decodeIfPresent(String.self, forKey: .name)
+        self.colWidths = try c.decode([Double].self, forKey: .colWidths)
+        self.rowHeights = try c.decode([Double].self, forKey: .rowHeights)
+        self.height = try c.decode(Double.self, forKey: .height)
+        let rawGrid = try c.decode([[String?]].self, forKey: .grid)
+        self.grid = rawGrid.map { row in row.map { KeyCatalog.normalizedID($0) } }
+        self.bsHoldDelay = try c.decodeIfPresent(Double.self, forKey: .bsHoldDelay) ?? 0.50
+        self.bsRepeatInterval = try c.decodeIfPresent(Double.self, forKey: .bsRepeatInterval) ?? 0.10
+        self.maxCandidates = try c.decodeIfPresent(Int.self, forKey: .maxCandidates) ?? 30
+        self.cursorStepWidth = try c.decodeIfPresent(Double.self, forKey: .cursorStepWidth) ?? 7.0
+        self.slotActions = try c.decodeIfPresent([String: CustomKeyAction].self, forKey: .slotActions) ?? Self.defaultSlotActions
+        self.userDictionary = try c.decodeIfPresent([UserDictionaryEntry].self, forKey: .userDictionary) ?? []
+    }
+
     static let leftBasic = KeyboardLayoutConfig(
         name: "左手・カスタム",
         colWidths: [0.4, 0.9, 0.9, 0.9, 1.65],
         rowHeights: [0.9, 0.9, 0.9, 2.0],
         height: 300,
         grid: [
-            ["bs",    "a",   "ka", "sa",   "num"],
-            ["space", "ta",  "na", "ha",   "abc"],
-            ["enter", "ma",  "ya", "ra",   "kana"],
+            ["bs",    "a",   "ka", "sa",   "slot1"],
+            ["space", "ta",  "na", "ha",   "slot2"],
+            ["enter", "ma",  "ya", "ra",   "slot3"],
             ["enter", "mod", "wa", "punc", "hand"],
         ]
     )
@@ -26,10 +88,10 @@ struct KeyboardLayoutConfig: Codable, Equatable {
         rowHeights: [0.9, 0.9, 0.9, 2.0],
         height: 300,
         grid: [
-            ["num",  "a",   "ka", "sa",   "bs"],
-            ["abc",  "ta",  "na", "ha",   "space"],
-            ["kana", "ma",  "ya", "ra",   "enter"],
-            ["hand", "mod", "wa", "punc", "enter"],
+            ["slot1", "a",   "ka", "sa",   "bs"],
+            ["slot2", "ta",  "na", "ha",   "space"],
+            ["slot3", "ma",  "ya", "ra",   "enter"],
+            ["hand",  "mod", "wa", "punc", "enter"],
         ]
     )
 
@@ -39,12 +101,22 @@ struct KeyboardLayoutConfig: Codable, Equatable {
         rowHeights: [1.0, 1.0, 1.0, 1.0],
         height: 260,
         grid: [
-            ["bs",    "a",   "ka", "sa",   "num"],
-            ["space", "ta",  "na", "ha",   "abc"],
-            ["enter", "ma",  "ya", "ra",   "kana"],
+            ["bs",    "a",   "ka", "sa",   "slot1"],
+            ["space", "ta",  "na", "ha",   "slot2"],
+            ["enter", "ma",  "ya", "ra",   "slot3"],
             ["enter", "mod", "wa", "punc", "hand"],
         ]
     )
+
+    func applyingPresetGeometry(_ preset: KeyboardLayoutConfig) -> KeyboardLayoutConfig {
+        var copy = self
+        copy.name = preset.name
+        copy.colWidths = preset.colWidths
+        copy.rowHeights = preset.rowHeights
+        copy.height = preset.height
+        copy.grid = preset.grid
+        return copy
+    }
 
     mutating func swapCells(r1: Int, c1: Int, r2: Int, c2: Int) {
         guard grid.indices.contains(r1), grid.indices.contains(r2),
