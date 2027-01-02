@@ -35,7 +35,7 @@ final class JapaneseConversionEngine: ObservableObject {
             sharedContainerURL: dir,
             textReplacer: .withDefaultEmojiDictionary(),
             specialCandidateProviders: KanaKanjiConverter.defaultSpecialCandidateProviders,
-            metadata: .init(versionString: "CurveFlick 0.8.0")
+            metadata: .init(versionString: "CurveFlick 0.8.1")
         )
     }
 

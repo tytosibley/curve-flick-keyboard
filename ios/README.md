@@ -1,4 +1,4 @@
-# CurveFlick iOS（v0.8.0）
+# CurveFlick iOS（v0.8.1）
 
 Macなしで **GitHub Actions（macOSランナー）** を使って `.ipa` をビルドし、Windowsから **Sideloadly / AltStore** でiPhoneに入れるためのプロジェクトです。
 

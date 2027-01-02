@@ -33,6 +33,7 @@ final class KeyboardViewController: UIInputViewController {
     private func syncMarkedText() {
         let composing = engine.composingString
         if composing.isEmpty {
+            textDocumentProxy.setMarkedText("", selectedRange: NSRange(location: 0, length: 0))
             textDocumentProxy.unmarkText()
         } else {
             textDocumentProxy.setMarkedText(

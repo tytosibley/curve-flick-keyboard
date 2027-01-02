@@ -1,11 +1,11 @@
 /**
- * CurveFlick v0.8.0 メインロジック（シンプル・グリッド版）
+ * CurveFlick v0.8.1 メインロジック（シンプル・グリッド版）
  * 調整項目：キーの入れ替え／列の幅／行の幅／全体の高さ
  */
 (function () {
   'use strict';
 
-  const VERSION = '0.8.0';
+  const VERSION = '0.8.1';
   const STORAGE_KEY = 'curveflick_grid_v4';
   const FALLBACK_STORAGE_KEYS = ['curveflick_grid_v3', 'curveflick_grid_v2'];
   const FLICK_THRESHOLD = 26;

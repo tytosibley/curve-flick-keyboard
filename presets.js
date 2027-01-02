@@ -1,6 +1,6 @@
 /**
  * CurveFlick プリセット＆フリック文字テーブル（グリッド版）
- * v0.8.0
+ * v0.8.1
  */
 (function (global) {
   'use strict';
